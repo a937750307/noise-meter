@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>噪音计 - 纯前端实时测量</title>
+  <meta name="description" content="免费在线噪音计工具，通过设备麦克风实时测量环境噪音分贝水平。完全本地处理，数据不上传。">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container animate-in">
+
+    <!-- Header -->
+    <header class="header">
+      <h1>噪音计</h1>
+      <p>纯前端实时测量 &middot; 支持校准偏移 &middot; 数据不上传</p>
+      <a href="https://www.937788.xyz" target="_blank" rel="noopener noreferrer" class="brand-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/>
+          <polyline points="15 3 21 3 21 9"/>
+          <line x1="10" y1="14" x2="21" y2="3"/>
+        </svg>
+        更多工具尽在忆痕发布页
+      </a>
+      <a href="README.html" class="docs-link">使用说明</a>
+    </header>
+
+    <!-- Error Alert -->
+    <div id="errorAlert" class="alert alert-error" style="display:none;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <div>
+        <div class="alert-title">无法访问麦克风</div>
+        <div id="errorMessage"></div>
+      </div>
+    </div>
+
+    <!-- Permission Denied Alert -->
+    <div id="permissionAlert" class="alert alert-warning" style="display:none;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <div>麦克风权限已被拒绝。请在浏览器设置中允许此网站访问麦克风，或点击地址栏左侧的麦克风图标重新授权。</div>
+    </div>
+
+    <!-- Secure Context Warning -->
+    <div id="secureContextAlert" class="alert alert-info" style="display:none;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+      </svg>
+      <div>当前页面不是安全上下文，浏览器可能会禁止麦克风访问。请使用 HTTPS 或在本机通过 localhost 访问。</div>
+    </div>
+
+    <!-- Main Card -->
+    <div class="card" id="mainCard">
+      <div class="main-display">
+
+        <!-- Status -->
+        <div class="status-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+          </svg>
+          <span id="statusText">未开始</span>
+        </div>
+
+        <!-- DB Value -->
+        <div>
+          <div class="db-value db-text-default" id="dbDisplay">&mdash;
+            <span class="unit">dB</span>
+          </div>
+          <div class="level-badge level-idle" id="levelBadge">未开始</div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="progress-container">
+          <div class="progress-bar">
+            <div class="progress-fill" id="progressFill" style="width:0%;"></div>
+          </div>
+          <div class="progress-labels">
+            <span>0</span><span>60</span><span>120</span>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">最大值</div>
+            <div class="stat-value" id="maxDb">0.0 <span class="stat-unit">dB</span></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">平均值</div>
+            <div class="stat-value" id="avgDb">0.0 <span class="stat-unit">dB</span></div>
+          </div>
+        </div>
+
+        <!-- Trend -->
+        <div class="trend-section">
+          <div class="trend-header">
+            <span class="trend-title">趋势</span>
+            <span class="trend-count" id="trendCount">最近 0 次采样</span>
+          </div>
+          <div class="trend-chart-area">
+            <div class="trend-placeholder" id="trendPlaceholder">开始测量后显示趋势</div>
+            <svg viewBox="0 0 240 60" id="trendSvg" style="display:none;">
+              <polyline id="trendLine" fill="none" stroke="#171717" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="divider" style="margin:24px 0;"></div>
+
+      <!-- Controls -->
+      <div class="controls-row">
+        <button class="btn btn-start" id="btnStart" onclick="startListening()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
+            <path d="M19 10v2a7 7 0 01-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+          </svg>
+          开始测量
+        </button>
+        <button class="btn btn-stop" id="btnStop" onclick="stopListening()" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="1" y1="1" x2="23" y2="23"/>
+            <path d="M9 9v3a3 3 0 005.12 2.12M15 9.34V4a3 3 0 00-5.94-.6"/>
+            <path d="M17 16.95A7 7 0 015 12v-2m14 0v2a7 7 0 01-.11 1.23"/>
+            <line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+          </svg>
+          停止测量
+        </button>
+
+        <!-- Calibration -->
+        <div class="calibration-section">
+          <div class="calibration-header">
+            <span class="cal-label">校准偏移</span>
+            <span class="cal-value" id="calOffsetValue">100 dB</span>
+          </div>
+          <input type="range" id="calOffset" min="70" max="120" step="1" value="100" oninput="updateCalibration()">
+          <div class="calibration-hint">
+            用于把相对音量（dBFS）映射为更直观的分贝范围；不同设备需手动调整
+          </div>
+        </div>
+      </div>
+
+      <div class="divider" style="margin:24px 0 18px;"></div>
+
+      <!-- Info -->
+      <div class="info-section">
+        <h2>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M19.07 4.93a10 10 0 010 14.14M15.54 8.46a5 5 0 010 7.07"/>
+          </svg>
+          使用说明
+        </h2>
+        <ul class="info-list">
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+            点击"开始测量"按钮授权麦克风访问
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+            实时显示当前环境噪音分贝水平
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+            测量数据仅在本地处理，不会上传到服务器
+          </li>
+        </ul>
+
+        <div class="divider"></div>
+
+        <h3 class="info-subtitle">噪音水平参考</h3>
+        <div class="reference-grid">
+          <div>30dB以下 &mdash; 极安静（录音棚）</div>
+          <div>30-50dB &mdash; 安静（图书馆）</div>
+          <div>50-70dB &mdash; 正常（办公室）</div>
+          <div>70-90dB &mdash; 较吵（街道）</div>
+          <div>90dB以上 &mdash; 很吵（工厂）</div>
+        </div>
+
+        <p class="disclaimer">
+          此工具使用设备麦克风进行测量，结果仅供日常参考，非专业声级计。
+        </p>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="script.js"></script>
+
+  <!-- Footer / 备案 -->
+  <div class="beian-bar">
+    <div class="beian-pc">
+      <span class="beian-disclaimer">本站内容仅供学习和交流，非商业用途</span>
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="beian-icp">浙ICP备2025187466号</a>
+      <a href="https://www.beian.gov.cn/portal/registerSystemInfo?recordcode=33030402001483" target="_blank" rel="noopener noreferrer" class="beian-gongan">
+        <img src="https://www.937788.xyz/gonganbeian.png" alt="公安备案" onerror="this.style.display='none'">
+        浙公网安备33030402001483号
+      </a>
+    </div>
+    <div class="beian-mobile">
+      <span class="beian-disclaimer">本站内容仅供学习和交流，非商业用途</span>
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="beian-icp">浙ICP备2025187466号</a>
+      <a href="https://www.beian.gov.cn/portal/registerSystemInfo?recordcode=33030402001483" target="_blank" rel="noopener noreferrer" class="beian-gongan">
+        <img src="https://www.937788.xyz/gonganbeian.png" alt="公安备案" onerror="this.style.display='none'">
+        浙公网安备33030402001483号
+      </a>
+    </div>
+  </div>
+
+</body>
+</html>
